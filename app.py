@@ -238,7 +238,7 @@ col4.metric("Product records", f"{len(df):,}")
 customer_summary = summarize_customers(df)
 
 customer_tab, product_tab, trend_tab, data_tab, segment_tab = st.tabs([
-    "Customer Analysis",
+    "Customer Purchase Summary",
     "Popular Products",
     "Monthly Sales",
     "Transaction Records",
