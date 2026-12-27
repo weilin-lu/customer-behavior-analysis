@@ -1,0 +1,239 @@
+{
+  "strategies": [
+    "Group-based selection",
+    "4-week average for all",
+    "Validation-best single model"
+  ],
+  "windows": [
+    {
+      "history": [
+        "2010-12-06",
+        "2011-04-24"
+      ],
+      "train": [
+        "2011-01-31",
+        "2011-04-24"
+      ],
+      "validation": [
+        "2011-04-25",
+        "2011-06-19"
+      ],
+      "test": [
+        "2011-06-20",
+        "2011-08-14"
+      ],
+      "products": 24,
+      "choices": {
+        "All": "LightGBM",
+        "Stable": "LightGBM",
+        "Volatile": "LightGBM"
+      },
+      "fallback": {},
+      "validation_mae": {
+        "All": {
+          "Last Week": 192.78125,
+          "4-Week Average": 171.82552083333334,
+          "LightGBM": 138.05371754742643,
+          "GRU": 145.7217301527659
+        },
+        "Stable": {
+          "Last Week": 209.125,
+          "4-Week Average": 173.2890625,
+          "LightGBM": 161.5655401920427,
+          "GRU": 172.88881397247314
+        },
+        "Volatile": {
+          "Last Week": 176.4375,
+          "4-Week Average": 170.36197916666666,
+          "LightGBM": 114.5418949028101,
+          "GRU": 118.55464633305867
+        }
+      },
+      "test_mae": {
+        "All": {
+          "Group-based selection": 149.04234862056077,
+          "4-week average for all": 150.43098958333334,
+          "Validation-best single model": 149.04234862056077,
+          "Last Week": 200.29166666666666,
+          "4-Week Average": 150.43098958333334,
+          "LightGBM": 149.04234862056077,
+          "GRU": 148.55457719167075
+        },
+        "Stable": {
+          "Group-based selection": 200.11325432859996,
+          "4-week average for all": 183.79166666666666,
+          "Validation-best single model": 200.11325432859996,
+          "Last Week": 245.55208333333334,
+          "4-Week Average": 183.79166666666666,
+          "LightGBM": 200.11325432859996,
+          "GRU": 186.66437896092734
+        },
+        "Volatile": {
+          "Group-based selection": 97.97144291252152,
+          "4-week average for all": 117.0703125,
+          "Validation-best single model": 97.97144291252152,
+          "Last Week": 155.03125,
+          "4-Week Average": 117.0703125,
+          "LightGBM": 97.97144291252152,
+          "GRU": 110.44477542241414
+        }
+      },
+      "num_leaves": 5,
+      "validation_mae_by_leaves": {
+        "5": 138.05371754742643,
+        "10": 139.48141945326122,
+        "20": 140.01537981588714
+      },
+      "gru": {
+        "seed": 42,
+        "mean": 302.06944444444446,
+        "scale": 408.2573424660837,
+        "best_epoch": 9,
+        "validation_mae": 145.7217301527659,
+        "epochs": 29,
+        "torch_version": "2.8.0+cpu"
+      },
+      "groups": {
+        "22178": "Stable",
+        "22383": "Stable",
+        "22423": "Stable",
+        "20724": "Stable",
+        "85099B": "Stable",
+        "21212": "Stable",
+        "22960": "Stable",
+        "20725": "Stable",
+        "21232": "Stable",
+        "84879": "Stable",
+        "21080": "Stable",
+        "22558": "Stable",
+        "84945": "Volatile",
+        "79321": "Volatile",
+        "21985": "Volatile",
+        "15036": "Volatile",
+        "22693": "Volatile",
+        "21982": "Volatile",
+        "40016": "Volatile",
+        "22328": "Volatile",
+        "21175": "Volatile",
+        "22189": "Volatile",
+        "21108": "Volatile",
+        "21967": "Volatile"
+      }
+    },
+    {
+      "history": [
+        "2010-12-06",
+        "2011-06-19"
+      ],
+      "train": [
+        "2011-01-31",
+        "2011-06-19"
+      ],
+      "validation": [
+        "2011-06-20",
+        "2011-08-14"
+      ],
+      "test": [
+        "2011-08-15",
+        "2011-10-09"
+      ],
+      "products": 24,
+      "choices": {
+        "All": "GRU",
+        "Stable": "4-Week Average",
+        "Volatile": "GRU"
+      },
+      "fallback": {},
+      "validation_mae": {
+        "All": {
+          "Last Week": 231.97916666666666,
+          "4-Week Average": 192.27604166666666,
+          "LightGBM": 181.56725543471737,
+          "GRU": 173.90159583091736
+        },
+        "Stable": {
+          "Last Week": 250.96875,
+          "4-Week Average": 182.84895833333334,
+          "LightGBM": 191.49588412543088,
+          "GRU": 185.41891860961914
+        },
+        "Volatile": {
+          "Last Week": 212.98958333333334,
+          "4-Week Average": 201.703125,
+          "LightGBM": 171.6386267440038,
+          "GRU": 162.38427305221558
+        }
+      },
+      "test_mae": {
+        "All": {
+          "Group-based selection": 182.09612385431925,
+          "4-week average for all": 186.6875,
+          "Validation-best single model": 170.26312081019083,
+          "Last Week": 213.36979166666666,
+          "4-Week Average": 186.6875,
+          "LightGBM": 165.81050297496128,
+          "GRU": 170.26312081019083
+        },
+        "Stable": {
+          "Group-based selection": 195.76041666666666,
+          "4-week average for all": 195.76041666666666,
+          "Validation-best single model": 172.09441057840982,
+          "Last Week": 204.40625,
+          "4-Week Average": 195.76041666666666,
+          "LightGBM": 166.90676973180393,
+          "GRU": 172.09441057840982
+        },
+        "Volatile": {
+          "Group-based selection": 168.43183104197183,
+          "4-week average for all": 177.61458333333334,
+          "Validation-best single model": 168.43183104197183,
+          "Last Week": 222.33333333333334,
+          "4-Week Average": 177.61458333333334,
+          "LightGBM": 164.71423621811866,
+          "GRU": 168.43183104197183
+        }
+      },
+      "num_leaves": 5,
+      "validation_mae_by_leaves": {
+        "5": 181.56725543471737,
+        "10": 186.36370001986745,
+        "20": 190.1783041364557
+      },
+      "gru": {
+        "seed": 42,
+        "mean": 332.5395833333333,
+        "scale": 402.79967945182506,
+        "best_epoch": 16,
+        "validation_mae": 173.90159583091736,
+        "epochs": 36,
+        "torch_version": "2.8.0+cpu"
+      },
+      "groups": {
+        "22178": "Stable",
+        "22423": "Stable",
+        "22383": "Stable",
+        "85099B": "Stable",
+        "21080": "Stable",
+        "84978": "Stable",
+        "84879": "Stable",
+        "84970S": "Stable",
+        "21232": "Stable",
+        "20719": "Stable",
+        "21212": "Stable",
+        "84946": "Stable",
+        "21977": "Volatile",
+        "84945": "Volatile",
+        "17003": "Volatile",
+        "22084": "Volatile",
+        "22197": "Volatile",
+        "21137": "Volatile",
+        "21985": "Volatile",
+        "84212": "Volatile",
+        "22693": "Volatile",
+        "22440": "Volatile",
+        "21175": "Volatile",
+        "22189": "Volatile"
+      }
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+from analytics.data_processing import load_and_clean_data as read_purchases
+
 import numpy as np
 import pandas as pd
 from sklearn.cluster import KMeans
@@ -11,7 +13,7 @@ from sklearn.preprocessing import StandardScaler
 PLOT_MODE = __name__ == "__main__" and "--plot-clusters" in sys.argv[1:]
 
 if PLOT_MODE:
-    # Call the functions directly in local plotting mode without starting Streamlit.
+    # 本地画图模式直接调用函数，不启动 Streamlit。
     def cache_data(func):
         return func
 else:
@@ -20,64 +22,12 @@ else:
     cache_data = st.cache_data
 
 
-@cache_data
-def load_and_clean_data(excel_path, file_modified_time):
-    # Use the file's modification time to reload the data when the Excel file changes.
-    data = pd.read_excel(
-        excel_path,
-        dtype={"InvoiceNo": "string", "StockCode": "string", "CustomerID": "string"},
-    )
-    report = [{"Step": "Original records", "Records": len(data)}]
-
-    # Standardize text, date, and numeric formats.
-    for column in ["InvoiceNo", "StockCode", "CustomerID", "Description", "Country"]:
-        data[column] = data[column].astype("string").str.strip().replace("", pd.NA)
-    data["CustomerID"] = data["CustomerID"].str.replace(r"\.0$", "", regex=True)
-    data["InvoiceDate"] = pd.to_datetime(data["InvoiceDate"], errors="coerce")
-    for column in ["Quantity", "UnitPrice"]:
-        data[column] = pd.to_numeric(data[column], errors="coerce").replace(
-            [float("inf"), float("-inf")], float("nan")
-        )
-
-    # Remove records with missing required fields, exact duplicates, and cancelled or invalid transactions.
-    required_columns = [
-        "InvoiceNo", "StockCode", "CustomerID", "InvoiceDate", "Quantity", "UnitPrice"
-    ]
-    before = len(data)
-    data = data.dropna(subset=required_columns).copy()
-    report.append({
-        "Step": "Removed missing/invalid required fields", "Records": before - len(data)
-    })
-
-    before = len(data)
-    data = data.drop_duplicates().copy()
-    report.append({"Step": "Removed exact duplicates", "Records": before - len(data)})
-
-    before = len(data)
-    cancelled = data["InvoiceNo"].str.upper().str.startswith("C", na=False)
-    data = data.loc[~cancelled].copy()
-    report.append({
-        "Step": "Removed cancelled transactions", "Records": before - len(data)
-    })
-
-    before = len(data)
-    data = data.loc[(data["Quantity"] > 0) & (data["UnitPrice"] > 0)].copy()
-    report.append({
-        "Step": "Removed non-positive quantity or price", "Records": before - len(data)
-    })
-
-    data["Description"] = data["Description"].fillna(data["StockCode"])
-    data["Country"] = data["Country"].fillna("Unknown")
-    data["TotalAmount"] = (data["Quantity"] * data["UnitPrice"]).round(2)
-    data = data.sort_values("InvoiceDate").reset_index(drop=True)
-    report.append({"Step": "Cleaned records", "Records": len(data)})
-
-    return data, pd.DataFrame(report)
+load_and_clean_data = cache_data(read_purchases)
 
 
 @cache_data
 def summarize_customers(data):
-    """Aggregate transactions into one row per customer."""
+    """把交易明细汇总为每位顾客一行。"""
     summary = (
         data.groupby("CustomerID")
         .agg(
@@ -97,17 +47,17 @@ CLUSTER_FEATURES = ["PurchaseCount", "TotalSpending", "ProductVariety"]
 
 @cache_data
 def segment_customers(customer_summary, n_clusters):
-    """Use K-means to group customers based on log-transformed and standardized purchase metrics."""
+    """用经过对数转换和标准化的历史购买指标做 K-means 分群。"""
     customers = customer_summary[["CustomerID", *CLUSTER_FEATURES]].copy()
 
-    # Reduce the effect of extreme values and put the three features on a common scale.
+    # 减少极端高值的影响，并统一三个特征的尺度。
     features = np.log1p(customers[CLUSTER_FEATURES].to_numpy(dtype=float))
     features = StandardScaler().fit_transform(features)
     model = KMeans(n_clusters=n_clusters, random_state=42, n_init=10)
     labels = model.fit_predict(features)
     customers["Segment"] = [f"Group {label + 1}" for label in labels]
 
-    # Summarize results in the original units for easier interpretation and comparison.
+    # 用原始单位汇总，方便阅读与比较。
     segment_summary = (
         customers.groupby("Segment")
         .agg(
@@ -123,7 +73,7 @@ def segment_customers(customer_summary, n_clusters):
         100 * segment_summary["Customers"] / len(customers)
     ).round(1)
 
-    # For large datasets, estimate the silhouette score from a sample drawn with a fixed random seed.
+    # 数据量较大时用固定随机种子的样本估算轮廓系数。
     score = None
     if 1 < len(set(labels)) < len(labels):
         try:
@@ -131,14 +81,14 @@ def segment_customers(customer_summary, n_clusters):
                 features, labels, sample_size=min(len(labels), 2000), random_state=42
             )
         except ValueError:
-            # If the groups are highly imbalanced, the sample may contain only one group.
+            # 极度不均衡时，样本可能只抽到一个群组。
             pass
 
     return customers, segment_summary, score
 
 
 def compare_clusters(customer_summary):
-    """Compare different numbers of groups using the same data, preprocessing, and sampling settings."""
+    """使用相同的数据、预处理和抽样设置比较可用的分组数。"""
     max_clusters = min(4, len(customer_summary[CLUSTER_FEATURES].drop_duplicates()))
     return {
         k: segment_customers(customer_summary, k)
@@ -150,7 +100,7 @@ def plot_cluster_comparison(file_path):
     import matplotlib.pyplot as plt
 
     if not file_path.is_file():
-        raise SystemExit("Cannot find Online Retail.xlsx. Put it next to app.py.")
+        raise SystemExit("Cannot find Online Retail.xlsx. Put it in data/.")
 
     data, _ = load_and_clean_data(str(file_path), file_path.stat().st_mtime_ns)
     results = compare_clusters(summarize_customers(data))
@@ -187,23 +137,24 @@ def plot_cluster_comparison(file_path):
     plt.show()
 
 
-file_path = Path(__file__).parent / "Online Retail.xlsx"
+file_path = Path(__file__).parent / "data" / "Online Retail.xlsx"
 if PLOT_MODE:
     plot_cluster_comparison(file_path)
     raise SystemExit(0)
 
-st.set_page_config(page_title="Customer Behavior Analysis", layout="wide")
+st.set_page_config(page_title="Retail Analytics", layout="wide")
 
+from dashboard.retail_ui import overview, sidebar
 
-st.title("Customer Behavior Analysis")
-st.write(
-     "Analyze customer spending, purchase frequency, popular products, "
-     "monthly sales trends, and customer segments."
-)
+page = sidebar()
+if page == "Sales Forecasting":
+    from dashboard.forecast_view import render_forecast
 
+    render_forecast()
+    st.stop()
 
 if not file_path.exists():
-    st.error("Cannot find Online Retail.xlsx. Put it next to this Python file.")
+    st.error("Cannot find Online Retail.xlsx. Put it in data/.")
     st.stop()
 
 try:
@@ -216,54 +167,10 @@ if df.empty:
     st.error("No valid purchase records remain after cleaning.")
     st.stop()
 
-with st.expander("Data cleaning summary"):
-    st.dataframe(cleaning_report, hide_index=True)
-    st.caption(
-        "Records without customer IDs, cancelled transactions, "
-        "and non-positive quantities or prices are excluded. "
-        "Exact duplicate rows are treated as duplicate entries."
-    )
+if page in ("Customers", "Segmentation"):
+    customer_summary = summarize_customers(df)
 
-st.caption(
-    "All results use the full cleaned dataset. "
-     "Amounts are in British pounds (£) and exclude return adjustments."
-)
-
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Total purchase amount", f"£{df['TotalAmount'].sum():,.2f}")
-col2.metric("Total orders", f"{df['InvoiceNo'].nunique():,}")
-col3.metric("Total customers", f"{df['CustomerID'].nunique():,}")
-col4.metric("Product records", f"{len(df):,}")
-
-customer_summary = summarize_customers(df)
-
-customer_tab, product_tab, trend_tab, data_tab, segment_tab = st.tabs([
-    "Customer Purchase Summary",
-    "Popular Products",
-    "Monthly Sales",
-    "Transaction Records",
-    "Customer Segmentation",
-])
-
-with customer_tab:
-    st.subheader("Customer purchase summary")
-    st.dataframe(
-        customer_summary[["CustomerID", "TotalSpending", "PurchaseCount", "TotalQuantity"]],
-        hide_index=True,
-    )
-    st.caption(
-        "TotalSpending: total purchase amount (£). "
-        "PurchaseCount: number of distinct invoices. "
-        "TotalQuantity: total units purchased."
-    )
-
-    st.write("Top 10 customers by purchase amount (£)")
-    top_customers = customer_summary.head(10).copy()
-    top_customers["Customer"] = "Customer " + top_customers["CustomerID"]
-    st.bar_chart(top_customers.set_index("Customer")["TotalSpending"])
-
-with product_tab:
-    st.subheader("Top 10 products by quantity sold")
+if page in ("Overview", "Products"):
     product_summary = (
         df.groupby("StockCode")
         .agg(
@@ -278,6 +185,33 @@ with product_tab:
     product_summary["PurchaseAmount"] = product_summary["PurchaseAmount"].round(2)
 
     top_products = product_summary.head(10).copy()
+if page in ("Overview", "Monthly Sales"):
+    monthly_sales = df.set_index("InvoiceDate")["TotalAmount"].resample("MS").sum().round(2)
+    monthly_sales.index.name = "Month"
+    monthly_sales.name = "PurchaseAmount"
+
+if page == "Overview":
+    overview(df, cleaning_report, monthly_sales, top_products)
+elif page == "Customers":
+    st.title("Customer purchase summary")
+    st.write("Top 10 customers by purchase amount (£)")
+    top_customers = customer_summary.head(10).copy()
+    top_customers["Customer"] = "Customer " + top_customers["CustomerID"]
+    st.bar_chart(top_customers.set_index("Customer")["TotalSpending"])
+
+    with st.expander("View customer purchase details"):
+        st.dataframe(
+            customer_summary[["CustomerID", "TotalSpending", "PurchaseCount", "TotalQuantity"]],
+            hide_index=True,
+        )
+        st.caption(
+            "TotalSpending: total purchase amount (£). "
+            "PurchaseCount: number of distinct invoices. "
+            "TotalQuantity: total units purchased."
+        )
+
+elif page == "Products":
+    st.title("Top 10 products by quantity sold")
     st.dataframe(top_products, hide_index=True)
 
     top_products["Product"] = top_products["StockCode"] + " - " + top_products["Description"]
@@ -287,23 +221,22 @@ with product_tab:
         "PurchaseAmount is measured in British pounds (£)."
     )
 
-with trend_tab:
-    st.subheader("Monthly purchase sales (£)")
-    monthly_sales = df.set_index("InvoiceDate")["TotalAmount"].resample("MS").sum().round(2)
-    monthly_sales.index.name = "Month"
-    monthly_sales.name = "PurchaseAmount"
+elif page == "Monthly Sales":
+    st.title("Monthly purchase sales (£)")
     st.line_chart(monthly_sales)
 
     monthly_table = monthly_sales.reset_index()
     monthly_table["Month"] = monthly_table["Month"].dt.strftime("%Y-%m")
-    st.dataframe(monthly_table, hide_index=True)
     st.caption(
         "December 2011 contains data only through December 9. "
         "Its total should not be directly compared with full months."
     )
 
-with data_tab:
-    st.subheader("Cleaned transaction records")
+    with st.expander("View monthly sales details"):
+        st.dataframe(monthly_table, hide_index=True)
+
+elif page == "Transactions":
+    st.title("Cleaned transaction records")
     st.write(f"Total records: {len(df):,}")
     st.dataframe(df, hide_index=True)
     st.caption(
@@ -311,8 +244,8 @@ with data_tab:
         "One order may contain multiple product entries."
     )
 
-with segment_tab:
-    st.subheader("Historical customer segmentation with K-means")
+elif page == "Segmentation":
+    st.title("Historical customer segmentation with K-means")
     st.write(
         "Group customers with similar purchase habits using the number of orders, "
         "total spending, and number of distinct products purchased."
@@ -320,6 +253,35 @@ with segment_tab:
 
     comparison = compare_clusters(customer_summary)
     scored = {k: result[2] for k, result in comparison.items() if result[2] is not None}
+    if comparison:
+        import altair as alt
+        from dashboard.retail_ui import chart
+
+        st.subheader("Orders and spending by customer", anchor=False)
+        st.caption("Each dot represents one customer. Hover for details. Both axes use logarithmic "
+                   "spacing to show small and large purchases together. Group colors apply within each chart.")
+        for column, (k, (points, _, silhouette)) in zip(st.columns(len(comparison)), comparison.items()):
+            with column.container(border=True):
+                st.subheader(f"{k} groups", anchor=False)
+                label = f"{silhouette:.3f}" if silhouette is not None else "Unavailable"
+                st.caption(f"Silhouette score · {label}" +
+                           ("  ·  Highest score" if scored and k == max(scored, key=scored.get) else ""))
+                scatter = alt.Chart(points).mark_circle(size=30, opacity=0.48).encode(
+                    x=alt.X("PurchaseCount:Q", title="Orders (log scale)",
+                            scale=alt.Scale(type="log"),
+                            axis=alt.Axis(values=[1, 2, 5, 10, 20, 50, 100, 200], format="d")),
+                    y=alt.Y("TotalSpending:Q", title="Total spending (£)",
+                            scale=alt.Scale(type="symlog", constant=1),
+                            axis=alt.Axis(values=[0, 1, 10, 100, 1000, 10000, 100000], format=",d")),
+                    color=alt.Color("Segment:N", title=None,
+                                    scale=alt.Scale(range=["#187F72", "#DE823D", "#5365B1", "#A44674"][:k]),
+                                    legend=alt.Legend(orient="bottom", columns=2, symbolOpacity=1)),
+                    tooltip=[alt.Tooltip("CustomerID:N", title="Customer"), "Segment:N",
+                             alt.Tooltip("PurchaseCount:Q", title="Orders"),
+                             alt.Tooltip("TotalSpending:Q", title="Spending (£)", format=",.2f"),
+                             alt.Tooltip("ProductVariety:Q", title="Distinct products")])
+                chart(scatter, 305)
+
     if not comparison:
         st.info("At least two distinct customer purchase profiles are needed.")
     elif not scored:
@@ -327,6 +289,11 @@ with segment_tab:
     else:
         best_k = max(scored, key=scored.get)
         customers, segment_summary, score = comparison[best_k]
+
+        if score is not None:
+            score_label = "Sampled silhouette score" if len(customers) > 2000 else "Silhouette score"
+            st.metric(score_label, f"{score:.3f}")
+            st.caption("A higher score generally indicates groups with clearer separation.")
 
         st.write(f"Customer groups ({best_k})")
         st.dataframe(
@@ -342,10 +309,6 @@ with segment_tab:
             hide_index=True,
         )
         st.bar_chart(segment_summary.set_index("Segment")["Customers"])
-        if score is not None:
-            score_label = "Sampled silhouette score" if len(customers) > 2000 else "Silhouette score"
-            st.metric(score_label, f"{score:.3f}")
-            st.caption("A higher score generally indicates groups with clearer separation.")
 
         with st.expander("View customers by group"):
             groups = segment_summary["Segment"].tolist()
@@ -358,3 +321,4 @@ with segment_tab:
             "The model log-transforms and standardizes the inputs before clustering. "
             "The groups describe purchases during the dataset period."
         )
+
